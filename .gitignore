@@ -1,0 +1,18 @@
+# large or machine-specific artefacts - everything here is re-created by install.py / the benchmarks
+models/
+runtime/
+data/
+results/
+agentbench/runs/
+__pycache__/
+*.pyc
+
+# secrets and machine-specific network notes
+api_key.txt
+/mikrotik_wireguard.rsc
+.claude/
+
+# package for the father: contains the API key and the VPN profile
+для_бати/
+/test_vpn.ps1
+*.zip

@@ -1,0 +1,47 @@
+# DeepSeek Harness overlay: use a local llama-server (Inkling 2 Mini) as the only model.
+# Everything machine-specific comes from environment variables so the file can be shared as is:
+#   INKLING_BASE_URL   e.g. http://host.docker.internal:8090/v1
+#   INKLING_API_KEY    key of the llama-server (any non-empty string if the server has none)
+#   INKLING_CTX        context window the server was started with (-c), default 16384
+#   INKLING_MAX_OUT    max output tokens per model call, default 2048
+# Usage:  dsh headless --patch inkling.patch.yml --json "task"
+
+# The route is declared in the adapter's own `providers` dictionary (an inserted provider row would have to be
+# resolved from this file's directory, which has no node_modules).
+- id: llm-pi-ai
+  config:
+    providers:
+      inkling:
+        displayName: Inkling 2 Mini (local llama-server)
+        apiKeyEnv: INKLING_API_KEY
+        api: openai-completions
+        baseURL: !!js process.env.INKLING_BASE_URL ?? 'http://host.docker.internal:8090/v1'
+        models:
+          - id: inkling-2-mini
+            name: Inkling 2 Mini
+            contextWindow: !!js Number(process.env.INKLING_CTX ?? 16384)
+            maxTokens: !!js Number(process.env.INKLING_MAX_OUT ?? 2048)
+
+- id: agent-default-model
+  config:
+    provider: inkling
+    model: inkling-2-mini
+
+# Auto-compaction for a small window. dsh triggers at floor(min(W * thresholdRatio, W - O - headroomTokens))
+# where W is the context window and O the output cap. The default headroom is 65,536 tokens, sized for
+# 1M-token models: with a local window it makes the trigger negative and compaction never runs, so headroom
+# and the summary cap must be set explicitly. The summary is written by the same local model.
+- id: compaction-basic
+  config:
+    thresholdRatio: 0.7
+    retainRatio: 0.15
+    headroomTokens: !!js Math.min(4096, Math.floor(Number(process.env.INKLING_CTX ?? 16384) * 0.08))
+    maxTokens: 2048
+    compactionRetries: 1
+
+# Large tool outputs are the main context eater for a small window: keep only the head and tail.
+- id: tool-result-pruner
+  config:
+    thresholdChars: 4000
+    headChars: 2400
+    tailChars: 800
