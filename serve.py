@@ -77,6 +77,15 @@ def plan_layout(free_mib, ctx, kv, margin_mib, forced_layers=None):
     return chosen, int(fixed + used)
 
 
+def port_busy(port, host="127.0.0.1"):
+    """True if something already accepts connections on host:port (Windows lets two servers share a port)."""
+    try:
+        with socket.create_connection((host, port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def lan_address():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -182,6 +191,9 @@ def main():
     if a.dry_run:
         print(" ".join('"%s"' % c if (" " in c or "|" in c) else c for c in cmd))
         return
+    if port_busy(a.port):
+        sys.exit("port %d is already in use: a model server (or another program) is running there. "
+                 "Stop it first - two servers on one port share the CPU, RAM and GPU and both crawl." % a.port)
     sys.stdout.flush()
     try:
         sys.exit(subprocess.call(cmd))
