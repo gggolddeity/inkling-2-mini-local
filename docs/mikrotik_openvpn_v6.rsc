@@ -1,5 +1,5 @@
 # MikroTik RouterOS 6 (no WireGuard there): OpenVPN access to the model on one PC and to nothing else.
-# Tested on RB951Ui-2HnD, RouterOS 6.49.13, client OpenVPN 2.6. Paste into System > Scripts as two scripts
+# Tested end to end on RB951Ui-2HnD, RouterOS 6.49.13, with OpenVPN 2.4, 2.5 and 2.6 clients. Paste into System > Scripts as two scripts
 # (step 1 generates 2048-bit keys and takes a minute on old routers), then run them in order.
 # Replace: <PC_IP> (the PC running llama-server), <WAN_IF> (the internet interface, e.g. ether1),
 # <LAN_IF> (the LAN bridge, e.g. bridge1), 8090 if your server uses another port.
@@ -22,11 +22,13 @@
 :local vpnnet "10.77.0.0/24"
 :if ([:len [/ip pool find name="inkling-vpn-pool"]] = 0) do={ /ip pool add name=inkling-vpn-pool ranges=10.77.0.10-10.77.0.50 }
 :if ([:len [/ppp profile find name="inkling-vpn"]] = 0) do={
-  /ppp profile add name=inkling-vpn local-address=10.77.0.1 remote-address=inkling-vpn-pool use-encryption=required change-tcp-mss=yes only-one=yes
+  /ppp profile add name=inkling-vpn local-address=10.77.0.1 remote-address=inkling-vpn-pool change-tcp-mss=yes only-one=yes
 }
 :if ([:len [/ppp secret find name="client1"]] = 0) do={
   /ppp secret add name=client1 service=ovpn profile=inkling-vpn remote-address=10.77.0.2 disabled=yes comment="inkling-vpn: set a password, then enable"
 }
+# leave use-encryption at its default: "required" demands MPPE, which OpenVPN never negotiates, and RouterOS
+# then drops every client right after the TLS handshake without logging a reason
 # RouterOS 6 speaks OpenVPN over TCP only, with AES-CBC and SHA1 HMAC
 /interface ovpn-server server set enabled=yes port=1194 mode=ip netmask=24 default-profile=inkling-vpn certificate=inkling-server require-client-certificate=no auth=sha1 cipher=aes256 keepalive-timeout=60
 
